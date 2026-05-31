@@ -1,0 +1,163 @@
+================================================================================
+GIAI ĐOẠN 1 — EDA & LÀM SẠCH CHUNG DỮ LIỆU BĐS
+================================================================================
+Input : D:\KHAIPHADL_VER5\giaidoan1,2\data\raw\data_public.csv
+Output: D:\KHAIPHADL_VER5\giaidoan1,2\data\interim\data_common_cleaned.csv
+
+── BƯỚC 1.1: ĐỌC DỮ LIỆU & CHUẨN HÓA KIỂU CƠ BẢN ──
+  Rows gốc: 51,304
+  Columns : 28 → ['Title', 'Price', 'Area', 'Location', 'Listing ID', 'Last Updated', 'Property Type', 'Width', 'Length', 'Bedrooms', 'Bathrooms', 'Floors', 'Position', 'Direction', 'Alley Width', 'Road Type', 'Description', 'Latitude', 'Longitude', 'VIP Account', 'Avatar', 'Agent Role', 'Agent Name', 'Agent Listing Count', 'Province', 'Property Type Slug', 'Scraped At', 'Last Updated Date']
+  Đã chuẩn hóa kiểu số và khoảng trắng text cơ bản.
+
+── BƯỚC 1.2: EDA CƠ BẢN ──
+
+  [Phân bố Property Type]
+    Đất                            29,530  (57.6%)
+    Căn hộ chung cư                11,012  (21.5%)
+    Nhà riêng                       8,184  (16.0%)
+    Kho, nhà xưởng                  1,800  (3.5%)
+    Nhà trọ                           538  (1.0%)
+    Khách sạn                         196  (0.4%)
+    Văn phòng                          44  (0.1%)
+
+  [Thống kê Price & Area ban đầu]
+    Price: min=0.00  median=7,000.00  mean=68,905.94  max=660,000,000.00
+    Area: min=1.00  median=125.00  mean=59,952.31  max=1,578,861,169.70
+
+  [Missing values, chỉ hiện cột có null]
+    Area                         104  (0.2%)
+    Width                     17,006  (33.1%)
+    Length                    26,037  (50.8%)
+    Bedrooms                  34,662  (67.6%)
+    Bathrooms                 40,540  (79.0%)
+    Floors                    42,624  (83.1%)
+    Position                  21,872  (42.6%)
+    Direction                 40,630  (79.2%)
+    Alley Width               39,051  (76.1%)
+    Road Type                 37,140  (72.4%)
+    Description                6,211  (12.1%)
+    Latitude                  29,856  (58.2%)
+    Longitude                 29,856  (58.2%)
+    Agent Name                   929  (1.8%)
+
+  → Biểu đồ EDA lưu tại: D:\KHAIPHADL_VER5\giaidoan1,2\reports\eda_distributions.png
+
+── BƯỚC 1.3: LỌC 3 LOẠI BĐS CHÍNH ──
+  Loại bỏ không thuộc 3 prototype: 2,578 dòng
+  Các loại bị loại: ['Kho, nhà xưởng', 'Văn phòng', 'Nhà trọ', 'Khách sạn']
+  Còn lại: 48,726 dòng
+
+── BƯỚC 1.4: LOẠI DUPLICATE ──
+  Duplicate theo Listing ID: 0 dòng
+  Duplicate theo ['Title', 'Price', 'Area', 'Location']: 2,195 dòng
+  Còn lại: 46,531 dòng
+
+── BƯỚC 1.5: LOẠI LỖI CRAWL & NULL TARGET ──
+  Lỗi crawl Location > 8 phần tử: 19 dòng
+  Price null / <= 0: 12 dòng
+  Area  null / <= 0: 94 dòng
+  Price hoặc Area vượt ngưỡng cực rộng: 2 dòng
+  Còn lại: 46,407 dòng
+
+── BƯỚC 1.6: BỎ CỘT KHÔNG DÙNG CHUNG ──
+  Đã bỏ 9 cột: ['Avatar', 'VIP Account', 'Agent Role', 'Agent Name', 'Agent Listing Count', 'Scraped At', 'Last Updated', 'Last Updated Date', 'Province']
+  Vẫn giữ Title, Description, Property Type Slug để xử lý ở giai đoạn sau.
+
+── BƯỚC 1.7: ĐIỀU TRA LỖI ĐƠN VỊ PRICE CĂN HỘ ──
+  Tổng dòng căn hộ: 10,804
+  Nhóm A hợp lý 10–300 tr/m² : 7,447 dòng (68.9%)
+  Nhóm B nghi lỗi >1000 tr/m²: 1,574 dòng (14.6%)
+  Nhóm C vùng xám còn lại    : 1,783 dòng (16.5%)
+
+  [Mẫu 20 dòng căn hộ nghi lỗi đơn vị]
+    Area=72.0m²  Price=305,000  unit=4,236 | Chủ bán căn hộ 72m2 tại constrexim copac square quận 4, giá hiếm
+    Area=74.0m²  Price=435,000  unit=5,878 | Cắt lỗ 650trcăn góc 2pn 74m2 view hồ bơi, lý tưởng cho gia đình trẻ, c
+    Area=59.0m²  Price=273,000  unit=4,627 | Căn 2pn 2wc 59m2 giá tốt nhất phân khu the oasis giá chỉ 2,727 tỷ view
+    Area=75.0m²  Price=265,000  unit=3,533 | Cần bán chung cư an bình diện tích 75m2 2pn 2wc. giá 2,65 tỷ
+    Area=78.0m²  Price=315,000  unit=4,038 | Bán gấp căn hộ 2pn 78,22m2 tòa sea jw marriott chỉ 31,5 tỷ all in giá 
+    Area=72.0m²  Price=186,000  unit=2,583 | Chính chủ cần bán gấp căn hộ green field bình thạnh dt 72m2 2pn 2wc gi
+    Area=111.0m²  Price=125,000  unit=1,126 | 12,5 tỷ (bao hết) góc, dualkey, 111m2, ngã 3 sông, thủy vào nhà, mt tô
+    Area=80.0m²  Price=84,000  unit=1,050 | Bán căn hộ chung cư midtown phú mỹ hưng, 8,4 tỷ, 80m2, 2pn, 2wc. 07851
+    Area=68.0m²  Price=193,000  unit=2,838 | Chủ thanh lý gấp căn him lam phú an quận 9 68m2 2pn 2wc 1,93 tỷ full n
+    Area=70.0m²  Price=225,000  unit=3,214 | Bán chung cư ihome 1 chính chủ, 70m2, 2pn 2wc, giá 1 tỷ 8
+    Area=72.0m²  Price=365,000  unit=5,069 | Bán căn hộ thương mại 2pn 2wc jamona city 772 đào trí phường phú thuận
+    Area=66.0m²  Price=186,000  unit=2,818 | Nhà tầm cao giá tầm trung ch chính chủ sky garden 3, quận 7, 1.86 tỷ, 
+    Area=108.0m²  Price=648,000  unit=6,000 | [chỉ 30 suất ngoại giao] đặc biệt căn hộ 2pn lainai & 3pn view sông el
+    Area=72.0m²  Price=178,000  unit=2,472 | Bán gấp căn hộ diamond riverside tại q. 8, gồm 2pn 2wc, dt 72m2, cực t
+    Area=54.0m²  Price=335,000  unit=6,204 | Bán nhanh căn 1pn lavida 54m2 giá chỉ 3,350 tỷ báo thuế phí, đầy đủ nộ
+    Area=77.0m²  Price=315,000  unit=4,091 | Bán căn ricca 2pn + 2wc dt 77m2 nhà mới giá 3 tỷ 150 sổ hồng sẵn, nt c
+    Area=85.0m²  Price=268,000  unit=3,153 | Bán căn 85m2 2pn 2wc tầng trung view sông thoáng mát, cc conic bouleva
+    Area=50.0m²  Price=245,000  unit=4,900 | Bán office từ 4560m2 ascent lakeside quận 7 gần trường đh tc marketing
+    Area=59.0m²  Price=265,000  unit=4,492 | Origami chính sách điên rồ! căn 2pn giá 2,650tỷ, ck 27%, thanh toán 48
+    Area=112.0m²  Price=738,000  unit=6,589 | Bán căn hộ diamond brilliant 112m2 thiết kế được 3 phòng ngủ 2wc full 
+
+  Chia 1000 cứu được nhóm B: 31 dòng
+  Nhóm B không cứu được     : 1,543 dòng
+  Chia 1000 cứu được nhóm C: 0 dòng
+  Nhóm C không cứu được     : 1,783 dòng
+  → Đã hiệu chỉnh Price / 1000: 31 dòng
+  → Đã loại căn hộ không cứu được: 3,326 dòng
+
+  [Verify unit_price căn hộ sau xử lý]
+    min=10.0  median=56.7  mean=68.6  max=300.0
+    Dòng > 1000 tr/m² còn lại: 0
+  Còn lại: 43,081 dòng
+
+── BƯỚC 1.8: TẠO CỘT AUDIT & LOG ──
+  Đã tạo price_per_m2_audit, log_price, log_area.
+  Lưu ý: price_per_m2_audit chỉ dùng kiểm tra outlier, không đưa vào X khi train.
+
+  [Thống kê price_per_m2_audit sau xử lý]
+    Đất                  min=0.00  median=25.00  mean=791.31  max=16,467,065.87
+    Căn hộ chung cư      min=10.00  median=56.71  mean=68.57  max=300.00
+    Nhà riêng            min=0.01  median=100.00  mean=174.77  max=180,586.91
+
+── BƯỚC 1.9: XỬ LÝ TỌA ĐỘ SAI CỰC ĐOAN ──
+  Latitude ngoài khoảng 10–12: 55 dòng → chuyển NaN
+  Longitude ngoài khoảng 106–108: 28 dòng → chuyển NaN
+
+── BƯỚC 1.10: GẮN CỜ NGHI NGỜ SAI PROTOTYPE ──
+  flag_text_land      : 30,630 dòng
+  flag_text_apartment : 15,622 dòng
+  flag_text_house     : 7,281 dòng
+  flag_suspect_type   : 8,913 dòng
+
+================================================================================
+TỔNG KẾT GIAI ĐOẠN 1
+================================================================================
+  Bước                                     Rows còn lại     Đã loại
+  ---------------------------------------- ------------  ----------
+  Dữ liệu gốc                                    51,304           0
+  Sau lọc 3 prototype                            48,726       2,578
+  Sau loại duplicate                             46,531       2,195
+  Sau lỗi crawl + target lỗi                     46,407         124
+  Sau bỏ cột không dùng                          46,407           0
+  Sau xử lý đơn vị căn hộ                        43,081       3,326
+  Sau tạo cột audit/flag                         43,081           0
+
+  Tổng loại từ dữ liệu gốc: 8,223 dòng
+  Columns sau Giai đoạn 1 (27): ['Title', 'Price', 'Area', 'Location', 'Listing ID', 'Property Type', 'Width', 'Length', 'Bedrooms', 'Bathrooms', 'Floors', 'Position', 'Direction', 'Alley Width', 'Road Type', 'Description', 'Latitude', 'Longitude', 'Property Type Slug', 'price_per_m2_audit', 'log_price', 'log_area', '_text_all_for_audit', 'flag_text_land', 'flag_text_apartment', 'flag_text_house', 'flag_suspect_type']
+
+  [Phân bố 3 loại BĐS sau làm sạch chung]
+    Đất                       27,751  (64.4%)
+    Nhà riêng                  7,852  (18.2%)
+    Căn hộ chung cư            7,478  (17.4%)
+
+  [Thống kê Price sau làm sạch chung]
+    Đất                  min=0  median=6,400  mean=88,383  max=660,000,000
+    Căn hộ chung cư      min=164  median=4,100  mean=6,499  max=250,000
+    Nhà riêng            min=13  median=7,800  mean=20,515  max=16,000,000
+
+  [Checklist đủ điều kiện chuyển sang chuẩn hóa Location / tách riêng]
+    OK - Chỉ còn 3 prototype
+    OK - Price không null và > 0
+    OK - Area không null và > 0
+    OK - Có price_per_m2_audit
+    OK - Có log_price
+    OK - Có log_area
+    OK - Còn giữ Title
+    OK - Còn giữ Description
+    OK - Có flag_suspect_type
+
+  → Đã lưu dữ liệu sạch chung: D:\KHAIPHADL_VER5\giaidoan1,2\data\interim\data_common_cleaned.csv
+  → Đã lưu dòng nghi ngờ sai prototype: D:\KHAIPHADL_VER5\giaidoan1,2\data\interim\data_common_cleaned_suspect_type.csv
