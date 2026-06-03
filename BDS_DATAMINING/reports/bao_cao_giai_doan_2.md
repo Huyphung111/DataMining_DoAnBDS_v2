@@ -84,6 +84,77 @@ Tất cả 3 loại đều giữ chung nhóm cột nền: định danh, vị tr�
 
 ---
 
+## 2B. SỐ LIỆU THỰC TẾ SAU KHI CHẠY (đã kiểm chứng)
+
+> Lấy từ lần chạy thực tế (`reports/giai_doan_2_report.txt`), tái lập đúng dữ liệu trong `data/interim/`.
+
+### 2B.1. Quy mô tổng thể
+- **Đầu vào:** 43.081 dòng × 27 cột (từ Giai đoạn 1).
+- **Đầu ra file chính:** 41.231 dòng (loại **1.850 dòng** cần xem lại ≈ 4.29%).
+
+### 2B.2. Bảng tra cứu (mapping) đã nạp
+| Thông số | Giá trị |
+|---|---:|
+| Số quận/huyện có luật đổi tên | 11 |
+| Tổng số luật "tên cũ → tên mới" | 50 |
+| Số phường/xã chuẩn (danh mục mới) | 168 |
+| Có module `ward_mapping_nq1685` | Có (được ưu tiên dùng) |
+
+### 2B.3. Kết quả tách chuỗi Location (Bước 2.2)
+- Địa giới mới (có "(Mới)"): **20.091** dòng (46.6%)
+- Địa giới cũ: **22.990** dòng (53.4%)
+- Tách được tên phường (ward_raw): 41.795 | tên quận (district_raw): 22.220 | **không có phường: 1.286**
+
+### 2B.4. Cách mỗi dòng được chuẩn hóa (resolve path)
+Đây là phần cho biết **mỗi tin được "dịch" địa chỉ bằng con đường nào**:
+
+| Con đường xử lý | Số dòng | Nghĩa đơn giản |
+|---|---:|---|
+| `is_new_in_standard` | 20.064 | Địa giới mới, tên đã đúng chuẩn → giữ |
+| `nq1685_exact` | 12.115 | Tra module NQ1685, khớp **chính xác** |
+| `kept_no_rule_in_standard` | 3.357 | Không cần đổi, tên vốn đã chuẩn |
+| `nq1685_partial` | 2.874 | Tra NQ1685, khớp **một phần** |
+| `no_ward` | 1.286 | Không có phường → cần xem lại |
+| `kept_no_district_rule_in_standard` | 1.078 | Không có luật quận nhưng phường đã chuẩn |
+| `legacy_mapped` | 973 | Đổi tên cũ → mới theo bảng mapping |
+| `no_district_but_in_standard` | 770 | Không có quận nhưng phường chuẩn |
+| `kept_no_district_rule_not_in_standard` | 473 | Không chuẩn → cần xem lại |
+| `kept_no_rule_not_in_standard` | 64 | Không chuẩn → cần xem lại |
+| `is_new_not_in_standard` | 27 | Mới nhưng không có trong chuẩn → xem lại |
+
+→ Kết quả: **41.231 dòng (95.71%) chuẩn hóa được**, **1.850 dòng (4.29%) cần xem lại** (đã tách ra file riêng và loại khỏi file chính).
+
+### 2B.5. Gom phường hiếm thành "Other" (Bước 2.5)
+- Số phường khác nhau trước khi gom: **166**
+- Phường có < 10 dòng: **3 phường** (tổng 14 dòng) → gom thành "Other"
+- Số phường sau khi gom: **164** | số dòng "Other": 14
+
+### 2B.6. Kết quả tách 3 loại & số cột giữ lại (Bước 2.7)
+Mỗi loại giữ bộ cột (feature) khác nhau tùy đặc thù:
+
+| Loại BĐS | Số dòng | Số cột | Khác biệt cột |
+|---|---:|---:|---|
+| Đất (land) | 27.046 | 28 | + Width, Length, Position, Direction, Alley Width, Road Type |
+| Nhà riêng (house) | 7.506 | **31** | giữ nhiều nhất: thêm Bedrooms, Bathrooms, Floors so với đất |
+| Căn hộ (apartment) | 6.679 | **26** | giữ ít nhất: chỉ Bedrooms, Bathrooms, Position, Direction |
+
+*(Tất cả đều có chung ~22 cột nền: định danh, vị trí, giá, diện tích, các cờ kiểm tra.)*
+
+### 2B.7. Bảng tổng hợp PHƯƠNG PHÁP áp dụng trong Giai đoạn 2
+
+| Phương pháp | Áp dụng ở đâu | Mục đích |
+|---|---|---|
+| Chuẩn hóa Unicode (NFC) + khoảng trắng | Bước 2.0 | Đồng nhất ký tự tiếng Việt |
+| Tách chuỗi bằng biểu thức chính quy (regex) | Bước 2.2 | Lấy phường/quận từ Location |
+| Tra cứu theo bảng mapping (tên cũ → mới) | Bước 2.1, 2.3 | Áp dụng Nghị quyết 1685 |
+| So khớp bằng "key" không phân biệt hoa/thường | Bước 2.3 | Khớp tên dù viết khác nhau |
+| Logic ưu tiên nhiều nhánh (module → bảng → giữ nguyên) | Bước 2.3 | Tăng tỷ lệ chuẩn hóa đúng |
+| Đánh cờ & tách riêng dòng nghi ngờ (needs_review) | Bước 2.4 | Không xóa ẩu, để rà soát |
+| Gom nhóm hiếm thành "Other" (ngưỡng < 10) | Bước 2.5 | Giảm nhiễu, tránh phân mảnh cho mô hình |
+| Chọn lọc đặc trưng theo loại (feature selection) | Bước 2.7 | Mỗi loại giữ cột phù hợp |
+
+---
+
 ## 3. Kết quả & tổng kết
 
 Cuối script in ra phần **tổng kết**:
